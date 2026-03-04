@@ -37,9 +37,7 @@ class BaseHandler:
     model_name_underline_replaced: str
     model_style: ModelStyle
 
-    def __init__(
-        self, model_name, temperature, registry_name, is_fc_model, **kwargs
-    ) -> None:
+    def __init__(self, model_name, temperature, registry_name, is_fc_model, **kwargs) -> None:
         """
         Args:
             model_name: The name of the model as used in the vendor API or on Hugging Face.
@@ -113,9 +111,7 @@ class BaseHandler:
         all_model_response: list[list] = (
             []
         )  # The model response that will be used for later evaluation
-        all_inference_log: list[list[dict]] = (
-            []
-        )  # The debugging log for human to understand
+        all_inference_log: list[list[dict]] = []  # The debugging log for human to understand
         force_quit = False  # Whether the model has been forced to quit. If True, this whole entry will be failed.
 
         all_reasoning_content: list[list] = []
@@ -132,9 +128,7 @@ class BaseHandler:
         )
 
         if is_memory(test_category):
-            assert (
-                len(involved_instances) == 1
-            ), "Memory category should only involve one class."
+            assert len(involved_instances) == 1, "Memory category should only involve one class."
 
             memory_instance: "MemoryAPI" = list(involved_instances.values())[0]
             test_entry["question"] = add_memory_instruction_system_prompt(
@@ -177,9 +171,7 @@ class BaseHandler:
                 test_entry["function"].extend(holdout_function[str(turn_idx)])
                 # Since we have added new functions, we need to recompile the tools
                 inference_data = self._compile_tools(inference_data, test_entry)
-                assert (
-                    len(current_turn_message) == 0
-                ), "Holdout turn should not have user message."
+                assert len(current_turn_message) == 0, "Holdout turn should not have user message."
                 # TODO: Move this to before pre_query_processing_FC.
                 # Shouldn't be happening in the inference loop.
                 current_turn_message = [
@@ -199,9 +191,7 @@ class BaseHandler:
                 )
 
             current_turn_response = []
-            current_turn_inference_log: list[dict] = {
-                "begin_of_turn_query": current_turn_message
-            }
+            current_turn_inference_log: list[dict] = {"begin_of_turn_query": current_turn_message}
             current_turn_input_token_count: list[float] = []
             current_turn_output_token_count: list[float] = []
             current_turn_latency: list[float] = []
@@ -234,9 +224,7 @@ class BaseHandler:
                 model_responses = model_response_data["model_responses"]
 
                 # Add the assistant message to the chat history
-                inference_data = self._add_assistant_message_FC(
-                    inference_data, model_response_data
-                )
+                inference_data = self._add_assistant_message_FC(inference_data, model_response_data)
 
                 # Process the metadata
                 current_turn_input_token_count.append(model_response_data["input_token"])
@@ -299,9 +287,7 @@ class BaseHandler:
                     involved_classes,
                     self.model_name_underline_replaced,
                     test_entry_id,
-                    long_context=(
-                        "long_context" in test_category or "composite" in test_category
-                    ),
+                    long_context=("long_context" in test_category or "composite" in test_category),
                     is_evaL_run=False,
                 )
 
@@ -342,10 +328,7 @@ class BaseHandler:
             if not exclude_state_log:
                 state_log = []
                 for class_name, class_instance in involved_instances.items():
-                    if (
-                        class_name in STATELESS_CLASSES
-                        or class_name in OMIT_STATE_INFO_CLASSES
-                    ):
+                    if class_name in STATELESS_CLASSES or class_name in OMIT_STATE_INFO_CLASSES:
                         continue
                     # Avoid modification in future turns
                     class_instance = deepcopy(class_instance)
@@ -369,9 +352,7 @@ class BaseHandler:
         # Special handling for the memory category
         # Need to flush the memory to local file at the end of the conversation
         if is_memory_prereq(test_entry_id):
-            assert (
-                len(involved_instances) == 1
-            ), "Memory category should only involve one class."
+            assert len(involved_instances) == 1, "Memory category should only involve one class."
             memory_instance: "MemoryAPI" = list(involved_instances.values())[0]
             memory_instance._flush_memory_to_local_file()
 
@@ -429,9 +410,7 @@ class BaseHandler:
         )
 
         if is_memory(test_category):
-            assert (
-                len(involved_instances) == 1
-            ), "Memory category should only involve one class."
+            assert len(involved_instances) == 1, "Memory category should only involve one class."
 
             memory_instance: "MemoryAPI" = list(involved_instances.values())[0]
             test_entry["question"] = add_memory_instruction_system_prompt(
@@ -469,9 +448,7 @@ class BaseHandler:
             current_turn_message: list[dict]
 
             if str(turn_idx) in holdout_function:
-                assert (
-                    len(current_turn_message) == 0
-                ), "Holdout turn should not have user message."
+                assert len(current_turn_message) == 0, "Holdout turn should not have user message."
                 current_turn_message = [
                     {
                         "role": "user",
@@ -492,9 +469,7 @@ class BaseHandler:
 
             current_turn_response = []
             current_turn_reasoning_content = []
-            current_turn_inference_log: list[dict] = {
-                "begin_of_turn_query": current_turn_message
-            }
+            current_turn_inference_log: list[dict] = {"begin_of_turn_query": current_turn_message}
             current_turn_input_token_count: list[float] = []
             current_turn_output_token_count: list[float] = []
             current_turn_latency: list[float] = []
@@ -591,9 +566,7 @@ class BaseHandler:
                     involved_classes,
                     self.model_name_underline_replaced,
                     test_entry_id,
-                    long_context=(
-                        "long_context" in test_category or "composite" in test_category
-                    ),
+                    long_context=("long_context" in test_category or "composite" in test_category),
                     is_evaL_run=False,
                 )
 
@@ -633,10 +606,7 @@ class BaseHandler:
             if not exclude_state_log:
                 state_log = []
                 for class_name, class_instance in involved_instances.items():
-                    if (
-                        class_name in STATELESS_CLASSES
-                        or class_name in OMIT_STATE_INFO_CLASSES
-                    ):
+                    if class_name in STATELESS_CLASSES or class_name in OMIT_STATE_INFO_CLASSES:
                         continue
                     # Avoid modification in future turns
                     class_instance = deepcopy(class_instance)
@@ -660,9 +630,7 @@ class BaseHandler:
         # Special handling for the memory category
         # Need to flush the memory to local file at the end of the conversation
         if is_memory_prereq(test_entry_id):
-            assert (
-                len(involved_instances) == 1
-            ), "Memory category should only involve one class."
+            assert len(involved_instances) == 1, "Memory category should only involve one class."
             memory_instance: "MemoryAPI" = list(involved_instances.values())[0]
             memory_instance._flush_memory_to_local_file()
 
@@ -688,9 +656,7 @@ class BaseHandler:
         inference_data: dict = {}
         inference_data = self._pre_query_processing_FC(inference_data, test_entry)
         inference_data = self._compile_tools(inference_data, test_entry)
-        inference_data = self.add_first_turn_message_FC(
-            inference_data, test_entry["question"][0]
-        )
+        inference_data = self.add_first_turn_message_FC(inference_data, test_entry["question"][0])
 
         api_response, query_latency = self._query_FC(inference_data)
 
@@ -794,9 +760,7 @@ class BaseHandler:
                 # Load existing entries from the file
                 existing_entries = {}
                 if file_path.exists():
-                    existing_entries = {
-                        entry["id"]: entry for entry in load_file(file_path)
-                    }
+                    existing_entries = {entry["id"]: entry for entry in load_file(file_path)}
 
                 # Update existing entries with new data
                 for entry in entries:
@@ -893,9 +857,7 @@ class BaseHandler:
         """
         raise NotImplementedError
 
-    def _add_assistant_message_FC(
-        self, inference_data: dict, model_response_data: dict
-    ) -> dict:
+    def _add_assistant_message_FC(self, inference_data: dict, model_response_data: dict) -> dict:
         """
         Add assistant message to the chat history.
         """

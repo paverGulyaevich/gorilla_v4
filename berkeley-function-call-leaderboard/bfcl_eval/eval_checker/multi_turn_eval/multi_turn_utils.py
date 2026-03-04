@@ -30,10 +30,8 @@ def execute_multi_turn_func_call(
     for class_name in involved_classes:
         module_name = CLASS_FILE_PATH_MAPPING[class_name]
         # TODO: Handler the model name issue from handler more elegantly
-        instance_name = (
-            f"{model_name}_{test_entry_id}_{class_name}_instance"
-        )
-        instance_name = re.sub(r'[-./]', '_', instance_name)
+        instance_name = f"{model_name}_{test_entry_id}_{class_name}_instance"
+        instance_name = re.sub(r"[-./]", "_", instance_name)
         if instance_name not in globals():
             module = importlib.import_module(module_name)
             class_ = getattr(module, class_name)
@@ -52,9 +50,7 @@ def execute_multi_turn_func_call(
         involved_instances[class_name] = class_instance
 
         # Retrieve all method names and map them to the instance
-        for method_name, method in inspect.getmembers(
-            class_instance, predicate=inspect.ismethod
-        ):
+        for method_name, method in inspect.getmembers(class_instance, predicate=inspect.ismethod):
             # Skip private methods
             if method_name.startswith("_"):
                 continue
@@ -67,7 +63,7 @@ def execute_multi_turn_func_call(
 
         # Evaluate the function call
         try:
-            # We need to make a copy here because otherwise the `eval(func_call)` would error. 
+            # We need to make a copy here because otherwise the `eval(func_call)` would error.
             func_call_copy = func_call
             # Before calling `eval`, we need to make sure that the function call is safe
             # We do so by checking if the function is `kill` or `exit`, etc.
@@ -77,7 +73,16 @@ def execute_multi_turn_func_call(
             # Situation where the function call is a method call
             if "." in func_call_copy:
                 func_call_copy = func_call_copy.split(".")[1]
-            if func_call_copy in ["kill", "exit", "quit", "remove", "unlink", "popen", "Popen", "run"]:
+            if func_call_copy in [
+                "kill",
+                "exit",
+                "quit",
+                "remove",
+                "unlink",
+                "popen",
+                "Popen",
+                "run",
+            ]:
                 raise Exception(f"Function call {func_call_copy} is not allowed.")
 
             func_call_result = eval(func_call)
@@ -89,13 +94,22 @@ def execute_multi_turn_func_call(
                 try:
                     func_call_result = json.dumps(func_call_result)
                 except:
-                    func_call_result = str(func_call_result)
+                    # func_call_result = str(func_call_result)
+                    func_call_result = json.dumps(str(func_call_result))
             else:
-                func_call_result = str(func_call_result)
+                # NOTE: Gigachat doesn't accept None as string! Use json.dumps() instead.
+                # func_call_result = str(func_call_result)
+                func_call_result = json.dumps(func_call_result)
 
             execution_results.append(func_call_result)
         except Exception as e:
-            execution_results.append(f"Error during execution: {str(e)}")
+            # NOTE: Gigachat API expects a valid JSON object for the function result, not a raw string.
+            error_details = {
+                "status": "Error during execution",
+                "message": str(e),
+            }
+            execution_results.append(json.dumps(error_details))
+            # execution_results.append(f"Error during execution: {str(e)}") # original
 
     return execution_results, involved_instances
 

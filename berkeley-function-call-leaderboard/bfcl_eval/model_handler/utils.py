@@ -7,6 +7,13 @@ import re
 from functools import reduce
 from typing import TYPE_CHECKING, Callable, List, Optional, Type, Union
 
+from tenacity import (
+    retry,
+    retry_if_exception_message,
+    retry_if_exception_type,
+    wait_random_exponential,
+)
+
 from bfcl_eval.constants.default_prompts import *
 from bfcl_eval.constants.enums import ModelStyle, ReturnFormat
 from bfcl_eval.constants.type_mappings import GORILLA_TO_OPENAPI
@@ -18,17 +25,64 @@ from bfcl_eval.model_handler.parser.xml_parser import (
     parse_verbose_xml_function_call,
 )
 from bfcl_eval.utils import *
-from tenacity import (
-    retry,
-    retry_if_exception_message,
-    retry_if_exception_type,
-    wait_random_exponential,
-)
 
 if TYPE_CHECKING:
     from bfcl_eval.eval_checker.multi_turn_eval.func_source_code.memory_api_metaclass import (
         MemoryAPI,
     )
+
+
+def _cast_to_gigachat_type(properties, mapping):
+    for key, value in properties.items():
+        if "type" not in value:
+            properties[key]["type"] = "string"
+        else:
+            var_type = value["type"]
+            if mapping == GORILLA_TO_OPENAPI and var_type == "float":
+                properties[key]["format"] = "float"
+                properties[key]["description"] += " This is a float type value."
+            if var_type in mapping:
+                properties[key]["type"] = mapping[var_type]
+            else:
+                properties[key]["type"] = "string"
+
+        if "enum" in value:
+            # NOTE: Gigachat expects only string values in enum by default (see FunctionParametersProperty class in gigachat lib).
+            # It was changed in gigachat lib to accept Any type in enum.
+            # In the code below we cast the values manually to their corresponding types.
+            if value["type"] == "integer":
+                if any(not isinstance(x, int) for x in value["enum"]):
+                    value["enum"] = [str(x) for x in value["enum"]]
+                    value["type"] = "string"
+                else:
+                    value["enum"] = [int(x) for x in value["enum"]]
+            elif value["type"] == "string":
+                if any(not isinstance(x, str) for x in value["enum"]):
+                    value["enum"] = [str(x) for x in value["enum"]]
+
+        # Currently support:
+        # - list of any
+        # - list of list of any
+        # - list of dict
+        # - list of list of dict
+        # - dict of any
+        if properties[key]["type"] == "array":
+            properties[key]["items"]["type"] = mapping[properties[key]["items"]["type"]]
+            if properties[key]["items"]["type"] == "array" and "items" in properties[key]["items"]:
+                properties[key]["items"]["items"]["type"] = mapping[
+                    properties[key]["items"]["items"]["type"]
+                ]
+            elif properties[key]["items"]["type"] == "object":
+                properties[key]["items"].setdefault("properties", {})
+                properties[key]["items"]["properties"] = _cast_to_gigachat_type(
+                    properties[key]["items"]["properties"], mapping
+                )
+        elif properties[key]["type"] == "object":
+            properties[key].setdefault("properties", {})
+            properties[key]["properties"] = _cast_to_gigachat_type(
+                properties[key]["properties"], mapping
+            )
+    return properties
 
 
 def _cast_to_openai_type(properties, mapping):
@@ -95,9 +149,14 @@ def convert_to_tool(functions, mapping, model_style):
             item["name"] = re.sub(r"\.", "_", item["name"])
 
         item["parameters"]["type"] = "object"
-        item["parameters"]["properties"] = _cast_to_openai_type(
-            item["parameters"]["properties"], mapping
-        )
+        if model_style == ModelStyle.GIGACHAT:
+            item["parameters"]["properties"] = _cast_to_gigachat_type(
+                item["parameters"]["properties"], mapping
+            )
+        else:
+            item["parameters"]["properties"] = _cast_to_openai_type(
+                item["parameters"]["properties"], mapping
+            )
 
         if model_style == ModelStyle.ANTHROPIC:
             item["input_schema"] = item["parameters"]
@@ -136,15 +195,11 @@ def convert_to_tool(functions, mapping, model_style):
                     del params["maximum"]
                 # No `minItems` field.
                 if "minItems" in params:
-                    params[
-                        "description"
-                    ] += f" Minimum number of items: {str(params['minItems'])}."
+                    params["description"] += f" Minimum number of items: {str(params['minItems'])}."
                     del params["minItems"]
                 # No `maxItems` field.
                 if "maxItems" in params:
-                    params[
-                        "description"
-                    ] += f" Maximum number of items: {str(params['maxItems'])}."
+                    params["description"] += f" Maximum number of items: {str(params['maxItems'])}."
                     del params["maxItems"]
                 # No `additionalProperties` field.
                 if "additionalProperties" in params:
@@ -166,6 +221,8 @@ def convert_to_tool(functions, mapping, model_style):
                     del params["format"]
 
         # Process the return field
+        # print("ITEM")
+        # print(item)
         if "response" in item:
             if model_style in [
                 ModelStyle.ANTHROPIC,
@@ -180,15 +237,30 @@ def convert_to_tool(functions, mapping, model_style):
                 ] += f" The response field has the following schema: {json.dumps(item['response'])}"
                 del item["response"]
 
+            if model_style == ModelStyle.GIGACHAT:
+                item["return_parameters"] = copy.copy(item["response"])
+                del item["response"]
+                item["return_parameters"]["type"] = "object"
+                item["return_parameters"]["properties"] = _cast_to_gigachat_type(
+                    item["return_parameters"]["properties"], mapping
+                )
+
         if model_style in [
             ModelStyle.ANTHROPIC,
             ModelStyle.GOOGLE,
             ModelStyle.OSSMODEL,
+            ModelStyle.GIGACHAT,
         ]:
             oai_tool.append(item)
         elif model_style in [ModelStyle.OPENAI_RESPONSES]:
-            item["type"] = "function"
-            oai_tool.append(item)
+            oai_tool.append(
+                {
+                    "type": "function",
+                    "name": item["name"],
+                    "description": item["description"],
+                    "parameters": item["parameters"],
+                }
+            )
         elif model_style in [
             ModelStyle.COHERE,
             ModelStyle.OPENAI_COMPLETIONS,
@@ -213,9 +285,7 @@ def convert_to_function_call(function_call_list):
         for key, value in function_call.items():
             if type(value) == str:
                 value = json.loads(value)
-            execution_list.append(
-                f"{key}({','.join([f'{k}={repr(v)}' for k,v in value.items()])})"
-            )
+            execution_list.append(f"{key}({','.join([f'{k}={repr(v)}' for k,v in value.items()])})")
 
     return execution_list
 
@@ -336,16 +406,11 @@ def resolve_ast_by_type(value):
         output = [resolve_ast_by_type(v) for v in value.elts]
     elif isinstance(value, ast.Dict):
         output = {
-            resolve_ast_by_type(k): resolve_ast_by_type(v)
-            for k, v in zip(value.keys, value.values)
+            resolve_ast_by_type(k): resolve_ast_by_type(v) for k, v in zip(value.keys, value.values)
         }
-    elif isinstance(
-        value, ast.NameConstant
-    ):  # Added this condition to handle boolean values
+    elif isinstance(value, ast.NameConstant):  # Added this condition to handle boolean values
         output = value.value
-    elif isinstance(
-        value, ast.BinOp
-    ):  # Added this condition to handle function calls as arguments
+    elif isinstance(value, ast.BinOp):  # Added this condition to handle function calls as arguments
         output = eval(ast.unparse(value))
     elif isinstance(value, ast.Name):
         output = value.id
@@ -417,11 +482,7 @@ def combine_consecutive_user_prompts(prompts: list[dict]) -> list[dict]:
     """
     combined_prompts = []
     for prompt in prompts:
-        if (
-            prompt["role"] == "user"
-            and combined_prompts
-            and combined_prompts[-1]["role"] == "user"
-        ):
+        if prompt["role"] == "user" and combined_prompts and combined_prompts[-1]["role"] == "user":
             combined_prompts[-1]["content"] += "\n\n" + prompt["content"]
         else:
             combined_prompts.append(prompt)
@@ -480,9 +541,7 @@ def default_decode_ast_prompting(
     return decoded_output
 
 
-def default_decode_execute_prompting(
-    result: str, has_tool_call_tag: bool = False
-) -> list[str]:
+def default_decode_execute_prompting(result: str, has_tool_call_tag: bool = False) -> list[str]:
     # Note: For execute, there are only Python entries, so we don't need to check the language.
     result = result.strip("`\n ")
     if not result.startswith("["):
@@ -515,9 +574,7 @@ def parse_nested_value(value):
         else:
             # If it's a simple dictionary, treat it as key-value pairs
             return (
-                "{"
-                + ", ".join(f"'{k}': {parse_nested_value(v)}" for k, v in value.items())
-                + "}"
+                "{" + ", ".join(f"'{k}': {parse_nested_value(v)}" for k, v in value.items()) + "}"
             )
     return repr(value)
 
@@ -543,8 +600,8 @@ def decoded_output_to_execution_list(decoded_output: list[dict]) -> list[str]:
 def retry_with_backoff(
     error_type: Optional[Union[Type[Exception], List[Type[Exception]]]] = None,
     error_message_pattern: Optional[str] = None,
-    min_wait: int = 6,
-    max_wait: int = 120,
+    min_wait: int = 2,
+    max_wait: int = 7,
     **kwargs,
 ) -> Callable:
     """
@@ -637,9 +694,7 @@ def add_memory_instruction_system_prompt(
     # If the question comes with a system prompt, append its content at the end of the chat template.
     first_turn_prompts = prompts[0]
     if first_turn_prompts[0]["role"] == "system":
-        first_turn_prompts[0]["content"] = (
-            system_prompt + "\n\n" + first_turn_prompts[0]["content"]
-        )
+        first_turn_prompts[0]["content"] = system_prompt + "\n\n" + first_turn_prompts[0]["content"]
     # Otherwise, use the system prompt template to create a new system prompt.
     else:
         first_turn_prompts.insert(
@@ -765,9 +820,7 @@ def _generate_function_doc_xml(functions: list[dict]) -> str:
             child_required = meta.get("required", None)
             xml_parts.append(f"{indent}  <params>\n")
             for child_name, child_meta in meta["properties"].items():
-                xml_parts.append(
-                    _param_xml(child_name, child_meta, child_required, indent_lvl + 2)
-                )
+                xml_parts.append(_param_xml(child_name, child_meta, child_required, indent_lvl + 2))
             xml_parts.append(f"{indent}  </params>\n")
 
         # closing tag
@@ -785,13 +838,13 @@ def _generate_function_doc_xml(functions: list[dict]) -> str:
 
         xml = f'<function name="{name}">\n'
         xml += f"  <desc>{desc}</desc>\n"
-        xml += f"  <params>\n"
+        xml += "  <params>\n"
 
         for param_name, meta in top_props.items():
             xml += _param_xml(param_name, meta, top_required, indent_lvl=2)
 
-        xml += f"  </params>\n"
-        xml += f"</function>\n"
+        xml += "  </params>\n"
+        xml += "</function>\n"
         xml_blocks.append(xml)
 
     return "\n".join(xml_blocks)
