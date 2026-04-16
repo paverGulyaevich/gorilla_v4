@@ -24,6 +24,7 @@ berkeley-function-call-leaderboard/result/
 
 # Ignore leaderboard score
 berkeley-function-call-leaderboard/score/
+berkeley-function-call-leaderboard/report_metrics
 
 # Ignore environment variables
 berkeley-function-call-leaderboard/.env
@@ -38,6 +39,9 @@ berkeley-function-call-leaderboard/bfcl_eval/scripts/ground_truth_conversation/
 
 # Ignore lock files
 berkeley-function-call-leaderboard/**/*.lock
+
+# Ignore additional scripts
+berkeley-function-call-leaderboard/scripts
 
 .direnv/
 .venv

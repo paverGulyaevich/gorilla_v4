@@ -13,6 +13,15 @@
 # -----------------------------------------------------------------------------
 
 SUPPORTED_MODELS = [
+    "claude-opus-4.6-openrouter", # openrouter
+    "gpt-5.4-openrouter", # openrouter
+    "qwen3.5-397b-openrouter", # openrouter
+    "kimi-k2.5-openrouter", # openrouter
+    "glm-5.1-openrouter", # openrouter
+    "minimax-m2.5-openrouter", # openrouter
+    "qwen3-next-80b-openrouter", # openrouter
+    "gpt-5-openrouter", # openrouter
+    "gigachat-ultra-ift",
     "gigachat-max-ift",
     "gigachat-pro-ift",
     "gigachat-ift",

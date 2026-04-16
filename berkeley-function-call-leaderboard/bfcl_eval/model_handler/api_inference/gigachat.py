@@ -42,7 +42,8 @@ class GigaChatHandler(BaseHandler):
             "profanity_check": False,
             "verify_ssl_certs": False,
             "scope": "GIGACHAT_API_CORP",
-            "timeout": 200,
+            "timeout": 600,
+            "model": self.model_name,
         }
 
         if "prod" in self.registry_name:
@@ -61,7 +62,6 @@ class GigaChatHandler(BaseHandler):
             decoded_output = []
             for invoked_function in result:
                 name = list(invoked_function.keys())[0]
-                # params = json.loads(invoked_function[name])
                 params = invoked_function[name]
                 decoded_output.append({name: params})
             return decoded_output

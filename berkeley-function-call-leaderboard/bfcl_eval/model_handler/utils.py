@@ -67,6 +67,11 @@ def _cast_to_gigachat_type(properties, mapping):
         # - list of list of dict
         # - dict of any
         if properties[key]["type"] == "array":
+            # Some BFCL schemas place array defaults under items.default, which
+            # GigaChat rejects. Normalize them to the array field itself.
+            if "default" in properties[key].get("items", {}) and "default" not in properties[key]:
+                properties[key]["default"] = properties[key]["items"]["default"]
+            properties[key].get("items", {}).pop("default", None)
             properties[key]["items"]["type"] = mapping[properties[key]["items"]["type"]]
             if properties[key]["items"]["type"] == "array" and "items" in properties[key]["items"]:
                 properties[key]["items"]["items"]["type"] = mapping[

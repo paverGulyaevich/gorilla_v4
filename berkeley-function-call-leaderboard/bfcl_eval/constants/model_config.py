@@ -8,6 +8,7 @@ from bfcl_eval.model_handler.api_inference.dm_cito import DMCitoHandler
 from bfcl_eval.model_handler.api_inference.fireworks import FireworksHandler
 from bfcl_eval.model_handler.api_inference.functionary import FunctionaryHandler
 from bfcl_eval.model_handler.api_inference.gemini import GeminiHandler
+from bfcl_eval.model_handler.api_inference.gigachat import GigaChatHandler
 from bfcl_eval.model_handler.api_inference.glm import GLMAPIHandler
 from bfcl_eval.model_handler.api_inference.gogoagent import GoGoAgentHandler
 from bfcl_eval.model_handler.api_inference.gorilla import GorillaHandler
@@ -29,7 +30,6 @@ from bfcl_eval.model_handler.api_inference.qwen import (
     QwenAgentThinkHandler,
     QwenAPIHandler,
 )
-from bfcl_eval.model_handler.api_inference.gigachat import GigaChatHandler
 from bfcl_eval.model_handler.api_inference.writer import WriterHandler
 from bfcl_eval.model_handler.local_inference.arch import ArchHandler
 from bfcl_eval.model_handler.local_inference.bielik import BielikHandler
@@ -52,9 +52,6 @@ from bfcl_eval.model_handler.local_inference.minicpm_fc import MiniCPMFCHandler
 from bfcl_eval.model_handler.local_inference.mistral_fc import MistralFCHandler
 from bfcl_eval.model_handler.local_inference.phi import PhiHandler
 from bfcl_eval.model_handler.local_inference.phi_fc import PhiFCHandler
-from bfcl_eval.model_handler.local_inference.quick_testing_oss import (
-    QuickTestingOSSHandler,
-)
 from bfcl_eval.model_handler.local_inference.qwen import QwenHandler
 from bfcl_eval.model_handler.local_inference.qwen_fc import QwenFCHandler
 from bfcl_eval.model_handler.local_inference.salesforce_llama import (
@@ -113,8 +110,116 @@ class ModelConfig:
 
 # Inference through API calls
 api_inference_model_map = {
+    "claude-opus-4.6-openrouter": ModelConfig(
+        model_name="anthropic/claude-opus-4.6",
+        display_name="Claude Opus 4.6",
+        url="",
+        org="",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "gpt-5.4-openrouter": ModelConfig(
+        model_name="openai/gpt-5.4",
+        display_name="GPT-5.4",
+        url="",
+        org="",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "qwen3.5-397b-openrouter": ModelConfig(
+        model_name="qwen/qwen3.5-397b-a17b",
+        display_name="Qwen3.5-397B-A17B",
+        url="",
+        org="",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "kimi-k2.5-openrouter": ModelConfig(
+        model_name="moonshotai/kimi-k2.5",
+        display_name="Kimi K2.5",
+        url="",
+        org="",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "glm-5-openrouter": ModelConfig(
+        model_name="z-ai/glm-5",
+        display_name="GLM-5",
+        url="",
+        org="",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "gpt-5-openrouter": ModelConfig(
+        model_name="openai/gpt-5",
+        display_name="GPT-5(FC)",
+        url="https://openai.com/index/introducing-gpt-5/",
+        org="OpenAI",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "qwen3-next-80b-openrouter": ModelConfig(
+        model_name="qwen/qwen3-next-80b-a3b-instruct",
+        display_name="qwen3-next-80b",
+        url="",
+        org="",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "minimax-m2.5-openrouter": ModelConfig(
+        model_name="minimax/minimax-m2.5",
+        display_name="minimax-m2.5",
+        url="",
+        org="",
+        license="Proprietary",
+        model_handler=OpenAICompletionsHandler,
+        input_price=1.25,
+        output_price=10,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    "gigachat-ultra-ift": ModelConfig(
+        model_name="GigaChat-3-Ultra",
+        display_name="GigaChat-3-Ultra:32.3.7.3",
+        url="https://developers.sber.ru/docs/ru/gigachat/models",
+        org="Sber",
+        license="Proprietary",
+        model_handler=GigaChatHandler,
+        input_price=24,
+        output_price=24,
+        is_fc_model=True,
+        underscore_to_dot=False,
+    ),
     "gigachat-max-ift": ModelConfig(
-        model_name="GigaChat-Max:2.0.30.01",
+        model_name="GigaChat-2-Max",
         display_name="GigaChat-Max:2.0.30.01",
         url="https://developers.sber.ru/docs/ru/gigachat/models",
         org="Sber",
@@ -126,7 +231,7 @@ api_inference_model_map = {
         underscore_to_dot=False,
     ),
     "gigachat-pro-ift": ModelConfig(
-        model_name="GigaChat-Pro:2.0.30.01",
+        model_name="GigaChat-2-Pro",
         display_name="GigaChat-Pro:2.0.30.01",
         url="https://developers.sber.ru/docs/ru/gigachat/models",
         org="Sber",
@@ -138,7 +243,7 @@ api_inference_model_map = {
         underscore_to_dot=False,
     ),
     "gigachat-ift": ModelConfig(
-        model_name="GigaChat:2.0.30.01",
+        model_name="GigaChat-2",
         display_name="GigaChat:2.0.30.01",
         url="https://developers.sber.ru/docs/ru/gigachat/models",
         org="Sber",
@@ -150,8 +255,7 @@ api_inference_model_map = {
         underscore_to_dot=False,
     ),
     "gigachat-max-prod": ModelConfig(
-        model_name="GigaChat-Max:2.0.28.02",
-        # model_name="GigaChat-2-Max",
+        model_name="GigaChat-2-Max",
         display_name="GigaChat-Max:2.0.28.02",
         url="https://developers.sber.ru/docs/ru/gigachat/models",
         org="Sber",
@@ -163,7 +267,7 @@ api_inference_model_map = {
         underscore_to_dot=False,
     ),
     "gigachat-pro-prod": ModelConfig(
-        model_name="GigaChat-Pro:2.0.28.02",
+        model_name="GigaChat-2-Pro",
         display_name="GigaChat-Pro:2.0.28.02",
         url="https://developers.sber.ru/docs/ru/gigachat/models",
         org="Sber",
@@ -175,7 +279,6 @@ api_inference_model_map = {
         underscore_to_dot=False,
     ),
     "gigachat-prod": ModelConfig(
-        # model_name="GigaChat:2.0.28.02",
         model_name="GigaChat-2",
         display_name="GigaChat:2.0.28.02",
         url="https://developers.sber.ru/docs/ru/gigachat/models",

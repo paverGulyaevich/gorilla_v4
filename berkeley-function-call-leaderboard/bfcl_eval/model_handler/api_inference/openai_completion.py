@@ -3,9 +3,11 @@ import os
 import time
 from typing import Any
 
+from openai import OpenAI, RateLimitError
+
+from bfcl_eval.constants.enums import ModelStyle
 from bfcl_eval.constants.type_mappings import GORILLA_TO_OPENAPI
 from bfcl_eval.model_handler.base_handler import BaseHandler
-from bfcl_eval.constants.enums import ModelStyle
 from bfcl_eval.model_handler.utils import (
     convert_to_function_call,
     convert_to_tool,
@@ -15,7 +17,6 @@ from bfcl_eval.model_handler.utils import (
     retry_with_backoff,
     system_prompt_pre_processing_chat_model,
 )
-from openai import OpenAI, RateLimitError
 
 
 class OpenAICompletionsHandler(BaseHandler):
@@ -30,6 +31,20 @@ class OpenAICompletionsHandler(BaseHandler):
         super().__init__(model_name, temperature, registry_name, is_fc_model, **kwargs)
         self.model_style = ModelStyle.OPENAI_COMPLETIONS
         self.client = OpenAI(**self._build_client_kwargs())
+        # Test message
+        # print(self.test_api_connection())
+
+    def test_api_connection(self):
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model_name,
+                messages=[{"role": "user", "content": "Factorial 5 (use reasoning)"}],
+                extra_body={"reasoning": {"enabled": True}},
+                temperature=0.0,
+            )
+        except Exception as e:
+            raise e
+        return response
 
     def _build_client_kwargs(self):
         """Collect OpenAI client keyword arguments from environment variables, but only
@@ -86,6 +101,9 @@ class OpenAICompletionsHandler(BaseHandler):
             "model": self.model_name,
             "temperature": self.temperature,
             "store": False,
+            # "extra_body": {"reasoning": {"effort": "minimal"}} # for gpt-5
+            # "reasoning": {"enabled": True} # for gpt-5.4
+            "extra_body": {"reasoning": {"enabled": True}}
         }
 
         if len(tools) > 0:
